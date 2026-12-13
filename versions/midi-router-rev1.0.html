@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIDI Router</title>
+<style>
+:root{
+  --bg:#0e1013; --panel:#161a1f; --panel2:#1c2027; --line:#272c35; --line2:#323844;
+  --text:#e8ebef; --dim:#8b94a1; --faint:#596170;
+  --acc:#5ef0b8; --acc-d:#1e5545; --amber:#ffb547; --red:#ff5f5f;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(120% 70% at 50% -10%,#1a1f26 0%,var(--bg) 62%) fixed;
+  color:var(--text);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;user-select:none;
+}
+button{font:inherit;color:inherit}
+.app{max-width:470px;margin:0 auto;padding:14px 14px 12px;display:flex;flex-direction:column;gap:11px}
+
+/* cabeçalho */
+header{display:flex;align-items:center;gap:10px}
+.logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(150deg,#262c35,#121519);border:1px solid var(--line2);
+  box-shadow:inset 0 1px 0 #ffffff12,0 6px 16px -8px #000}
+h1{margin:0;font-size:12.5px;font-weight:750;letter-spacing:.2em}
+.sub{font-size:10.5px;color:var(--dim);margin-top:1px;display:flex;gap:6px;align-items:center}
+.pill{font-size:9.5px;letter-spacing:.06em;padding:1px 6px;border-radius:20px;border:1px solid var(--line2);color:var(--dim)}
+.pill.ok{color:var(--acc);border-color:#2a5e4c}
+.spacer{flex:1}
+.ibtn{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+  display:grid;place-items:center;cursor:pointer;color:var(--dim);transition:.15s}
+.ibtn:hover{color:var(--text);border-color:var(--line2)}
+.panic{height:30px;padding:0 11px;border-radius:9px;cursor:pointer;font-size:10.5px;font-weight:750;letter-spacing:.14em;
+  color:var(--red);background:linear-gradient(180deg,#2a1719,#1d1214);border:1px solid #4a2326;transition:.15s}
+.panic:hover{border-color:#7a3036;box-shadow:0 0 14px -4px #ff5f5f88}
+.panic.fired{background:var(--red);color:#1a0d0e}
+
+/* lista */
+.label{font-size:9.5px;letter-spacing:.18em;color:var(--faint);font-weight:700;display:flex;justify-content:space-between;padding:0 2px}
+.card{background:linear-gradient(180deg,var(--panel),#13161b);border:1px solid var(--line);border-radius:14px;
+  padding:10px 10px 11px;box-shadow:0 10px 24px -18px #000,inset 0 1px 0 #ffffff08}
+.in-head{display:flex;align-items:center;gap:8px;margin-bottom:9px;padding:0 2px}
+.in-head .name{font-weight:650;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-head .count{margin-left:auto;font-size:10.5px;color:var(--faint);white-space:nowrap}
+.led{flex:none;width:7px;height:7px;border-radius:50%;background:#2a3039;box-shadow:inset 0 1px 1px #0008;transition:background .05s}
+.in-head .led.on{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;max-width:100%;padding:0 3px 0 10px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--dim);cursor:pointer;transition:.15s}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.chip .cname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.chip.on{color:var(--text);border-color:#2c6a55;background:linear-gradient(180deg,#1b382f,#14251f);
+  box-shadow:inset 0 0 0 1px #5ef0b81a,0 4px 14px -7px #5ef0b866}
+.chip.on .led{background:var(--acc-d)}
+.chip .led.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.badge{font:600 9.5px var(--mono);color:var(--acc);background:#0c1a15;border:1px solid #234d40;border-radius:5px;padding:1px 4px}
+.chip:not(.on) .badge{color:var(--dim);background:#14171c;border-color:var(--line)}
+.loop{color:var(--amber);font-size:11px}
+.opt{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--faint);letter-spacing:1px}
+.opt:hover{background:#ffffff10;color:var(--text)}
+.empty{color:var(--dim);font-size:12px;text-align:center;padding:22px 10px;border:1px dashed var(--line2);border-radius:14px}
+.note{font-size:12px;color:#ffd9a0;background:#2a2114;border:1px solid #4d3a1d;border-radius:12px;padding:10px 12px}
+
+/* monitor */
+.monitor{display:flex;align-items:center;gap:9px;background:#0a0c0f;border:1px solid var(--line);border-radius:11px;
+  padding:8px 10px;font:11.5px var(--mono);color:#b8f5dc;box-shadow:inset 0 2px 8px #0009}
+.monitor .txt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.monitor .txt .src{color:var(--faint)}
+.bpm{color:var(--amber);white-space:nowrap}
+footer{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--faint);padding:0 2px}
+.link{background:none;border:0;color:var(--faint);cursor:pointer;padding:0;font-size:10.5px}
+.link:hover{color:var(--text)}
+
+/* popover */
+.pop{position:fixed;z-index:10;width:268px;background:linear-gradient(180deg,#1e232b,#171b21);border:1px solid var(--line2);
+  border-radius:13px;padding:11px;box-shadow:0 18px 40px -12px #000c;display:flex;flex-direction:column;gap:10px}
+.pop[hidden]{display:none}
+.pop-title{font-size:11px;color:var(--dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pop-title b{color:var(--text);font-weight:650}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dim)}
+.row.col{flex-direction:column;align-items:stretch}
+select{background:#0f1216;color:var(--text);border:1px solid var(--line2);border-radius:7px;height:26px;padding:0 6px;font:inherit;font-size:11.5px}
+.step{display:flex;align-items:center;border:1px solid var(--line2);border-radius:7px;overflow:hidden;background:#0f1216}
+.step button{width:24px;height:26px;border:0;background:none;cursor:pointer;color:var(--dim)}
+.step button:hover{background:#ffffff10;color:var(--text)}
+.step output{min-width:38px;text-align:center;font:600 11.5px var(--mono);color:var(--text)}
+.tg{display:flex;flex-wrap:wrap;gap:5px}
+.tg button{height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line2);background:#0f1216;color:var(--dim);cursor:pointer;font-size:11px}
+.tg button.on{color:#1a0d0e;background:var(--red);border-color:var(--red)}
+.tg button:disabled{opacity:.35;cursor:not-allowed}
+.pop-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:9px}
+.sbtn{height:26px;padding:0 10px;border-radius:7px;border:1px solid #2c6a55;background:#173027;color:var(--acc);cursor:pointer;font-size:11px;font-weight:650}
+.sbtn.off{border-color:var(--line2);background:#0f1216;color:var(--dim)}
+
+/* outra janela ativa */
+.idle{position:fixed;inset:0;z-index:20;background:#0b0d10d9;backdrop-filter:blur(4px);display:grid;place-items:center}
+.idle[hidden]{display:none}
+.idle .box{text-align:center;padding:20px;max-width:300px;color:var(--dim);font-size:12px}
+.idle .box b{display:block;color:var(--text);font-size:13px;margin-bottom:6px}
+.idle .box .sbtn{margin-top:12px;height:30px;padding:0 14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9.5" stroke="#5ef0b8" stroke-width="1.6"/>
+        <rect x="10.6" y="2" width="2.8" height="2.6" rx=".6" fill="#5ef0b8"/>
+        <g fill="#5ef0b8"><circle cx="6.6" cy="12" r="1.25"/><circle cx="17.4" cy="12" r="1.25"/>
+        <circle cx="8.2" cy="15.8" r="1.25"/><circle cx="15.8" cy="15.8" r="1.25"/><circle cx="12" cy="17.4" r="1.25"/></g>
+      </svg>
+    </div>
+    <div>
+      <h1>MIDI ROUTER</h1>
+      <div class="sub"><span id="summary">iniciando…</span><span id="sx" class="pill">SYSEX</span></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="ibtn" id="popout" title="Abrir em janela compacta">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+    </button>
+    <button class="panic" id="panic" title="All Notes Off + Sustain Off em todas as saídas e canais">PÂNICO</button>
+  </header>
+
+  <div id="msg"></div>
+  <div class="label"><span>CONTROLADORES → DESTINOS</span><span>clique para ligar · ⋯ opções</span></div>
+  <div id="list"></div>
+
+  <div class="monitor">
+    <span class="led" id="monLed"></span>
+    <span class="txt" id="monTxt"><span class="src">aguardando MIDI…</span></span>
+    <span class="bpm" id="bpm"></span>
+  </div>
+  <footer>
+    <span>Rotas salvas automaticamente · mantenha a aba aberta</span>
+    <button class="link" id="clear">Limpar rotas</button>
+  </footer>
+</div>
+
+<div class="pop" id="pop" hidden>
+  <div class="pop-title"><b id="popIn"></b> → <b id="popOut"></b></div>
+  <label class="row"><span>Canal de saída</span><select id="popCh"></select></label>
+  <div class="row"><span>Transpor (semitons)</span>
+    <div class="step"><button data-d="-12" title="−1 oitava">«</button><button data-d="-1">−</button><output id="popTr">0</output><button data-d="1">+</button><button data-d="12" title="+1 oitava">»</button></div>
+  </div>
+  <div class="row col"><span>Bloquear nesta rota</span>
+    <div class="tg" id="popBlk">
+      <button data-b="clk" title="Clock, Start/Stop, Song Position">Clock</button>
+      <button data-b="sx">SysEx</button>
+      <button data-b="at" title="Aftertouch de canal e polifônico">Aftertouch</button>
+      <button data-b="pc">Prog. change</button>
+      <button data-b="pb">Pitch bend</button>
+    </div>
+  </div>
+  <div class="pop-foot"><button class="link" id="popReset">Restaurar padrão</button><button class="sbtn" id="popOn"></button></div>
+</div>
+
+<div class="idle" id="idle" hidden>
+  <div class="box"><b>Roteamento ativo em outra janela</b>Esta janela ficou em pausa para não duplicar as mensagens MIDI.<br><button class="sbtn" id="claim">Usar esta janela</button></div>
+</div>
+
+<script>
+'use strict';
+const SEP = '\u241F', STORE = 'midirouter.v1';
+const $ = id => document.getElementById(id);
+const S = { access:null, sysex:false, active:false, routes:{} };
+const label = new Map();      // port.id -> nome exibido
+const inLeds = new Map(), chipLeds = new Map();
+const held = new Map();       // rota -> Set(canal*128+nota) já na saída
+
+/* ---------- persistência ---------- */
+try { S.routes = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { S.routes = {}; }
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(S.routes)); } catch {} }
+const DEF = () => ({ on:false, ch:0, tr:0, blk:{clk:false,sx:false,at:false,pc:false,pb:false} });
+function route(k, create){
+  let r = S.routes[k];
+  if (!r && create) r = S.routes[k] = DEF();
+  if (r && !r.blk) r.blk = DEF().blk;
+  return r;
+}
+const isDefault = r => !r.on && !r.ch && !r.tr && !Object.values(r.blk).some(Boolean);
+
+/* ---------- portas ---------- */
+const connected = kind => S.access ? [...S.access[kind].values()].filter(p => p.state === 'connected') : [];
+function buildLabels(){
+  label.clear();
+  for (const kind of ['inputs','outputs']) {
+    const n = {};
+    for (const p of S.access[kind].values()) {
+      const base = (p.name || 'Sem nome').trim();
+      n[base] = (n[base] || 0) + 1;
+      label.set(p.id, n[base] > 1 ? `${base} #${n[base]}` : base);
+    }
+  }
+}
+const outByLabel = L => connected('outputs').find(o => label.get(o.id) === L);
+const sameDevice = (a, b) => a.toLowerCase().replace(/\s+/g,' ') === b.toLowerCase().replace(/\s+/g,' ');
+
+/* ---------- roteamento ---------- */
+function heldSet(k){ let s = held.get(k); if (!s) held.set(k, s = new Set()); return s; }
+function releaseHeld(k, out){
+  const s = held.get(k); if (!s || !s.size) return;
+  out = out || outByLabel(k.split(SEP)[1]);
+  if (out) {
+    const chs = new Set();
+    try {
+      for (const v of s) { const ch = v >> 7; chs.add(ch); out.send([0x80 | ch, v & 127, 0]); }
+      for (const ch of chs) out.send([0xB0 | ch, 64, 0]);
+    } catch {}
+  }
+  s.clear();
+}
+
+function transform(d, r, k){
+  const st = d[0];
+  if (st >= 0xF8) return (r.blk.clk && st !== 0xFE) ? null : d;
+  if (st === 0xF0 || st === 0xF7) return r.blk.sx ? null : d;
+  if (st > 0xF0) return (r.blk.clk && (st === 0xF2 || st === 0xF3)) ? null : d;
+  const t = st & 0xF0; let ch = st & 0x0F;
+  if (r.blk.at && (t === 0xA0 || t === 0xD0)) return null;
+  if (r.blk.pc && t === 0xC0) return null;
+  if (r.blk.pb && t === 0xE0) return null;
+  if (r.ch) ch = r.ch - 1;
+  if (!r.ch && !r.tr && t !== 0x80 && t !== 0x90) return d;
+  const m = Uint8Array.from(d); m[0] = t | ch;
+  if (t === 0x80 || t === 0x90 || t === 0xA0) {
+    if (r.tr) { const n = d[1] + r.tr; if (n < 0 || n > 127) return null; m[1] = n; }
+    if (t === 0x90 && d[2] > 0) heldSet(k).add(ch * 128 + m[1]);
+    else if (t !== 0xA0) heldSet(k).delete(ch * 128 + m[1]);
+  }
+  return m;
+}
+
+function onMsg(inp, e){
+  if (!S.active) return;
+  const d = e.data, st = d[0], rt = st === 0xF8 || st === 0xFE;
+  const L = label.get(inp.id);
+  if (st === 0xF8) clockTick(e.timeStamp);
+  if (!rt) flash(inLeds.get(inp.id));
+  let n = 0;
+  for (const out of S.access.outputs.values()) {
+    if (out.state !== 'connected') continue;
+    const k = L + SEP + label.get(out.id), r = S.routes[k];
+    if (!r || !r.on) continue;
+    const m = transform(d, r, k);
+    if (!m) continue;
+    try { out.send(m); n++; if (!rt) flash(chipLeds.get(k)); } catch {}
+  }
+  if (!rt) monitor(L, d, n);
+}
+
+function attach(){
+  for (const i of S.access.inputs.values()) i.onmidimessage = S.active ? (e => onMsg(i, e)) : null;
+}
+
+/* ---------- interface ---------- */
+function flash(el){
+  if (!el) return;
+  el.classList.add('on'); clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('on'), 70);
+}
+function badgeText(r){
+  const p = [];
+  if (r.ch) p.push('CH' + r.ch);
+  if (r.tr) p.push((r.tr > 0 ? '+' : '') + r.tr);
+  if (Object.values(r.blk).some(Boolean)) p.push('⊘');
+  return p.join(' ');
+}
+
+function render(){
+  closePop();
+  const list = $('list'); list.textContent = ''; inLeds.clear(); chipLeds.clear();
+  const ins = connected('inputs'), outs = connected('outputs');
+  let active = 0;
+  if (!ins.length) {
+    list.innerHTML = '<div class="empty">Nenhum controlador MIDI encontrado.<br>Conecte por USB ou interface — a lista atualiza sozinha.</div>';
+  } else if (!outs.length) {
+    list.innerHTML = '<div class="empty">Nenhuma saída MIDI disponível.<br>Ligue os aparelhos de destino ou a interface MIDI.</div>';
+  }
+  if (ins.length && outs.length) for (const inp of ins) {
+    const L = label.get(inp.id);
+    const card = document.createElement('div'); card.className = 'card';
+    const head = document.createElement('div'); head.className = 'in-head';
+    const led = document.createElement('span'); led.className = 'led'; inLeds.set(inp.id, led);
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = L; name.title = L;
+    const count = document.createElement('span'); count.className = 'count';
+    head.append(led, name, count);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    let c = 0;
+    for (const out of outs) {
+      const OL = label.get(out.id), k = L + SEP + OL, r = route(k) || DEF();
+      if (r.on) { c++; active++; }
+      const b = document.createElement('button');
+      b.className = 'chip' + (r.on ? ' on' : '');
+      const cl = document.createElement('span'); cl.className = 'led'; chipLeds.set(k, cl);
+      const cn = document.createElement('span'); cn.className = 'cname'; cn.textContent = OL;
+      b.append(cl, cn);
+      b.title = OL;
+      if (sameDevice(L, OL)) {
+        const lp = document.createElement('span'); lp.className = 'loop'; lp.textContent = '⟲';
+        b.title = 'Mesmo aparelho da entrada: se ele tiver MIDI Thru/eco ligado, pode criar realimentação.';
+        b.append(lp);
+      }
+      const bt = badgeText(r);
+      if (bt) { const bg = document.createElement('span'); bg.className = 'badge'; bg.textContent = bt; b.append(bg); }
+      const op = document.createElement('span'); op.className = 'opt'; op.textContent = '⋯'; op.title = 'Opções da rota';
+      b.append(op);
+      b.onclick = e => {
+        if (e.target === op) { openPop(k, b); return; }
+        toggle(k, out);
+      };
+      b.oncontextmenu = e => { e.preventDefault(); openPop(k, b); };
+      chips.append(b);
+    }
+    count.textContent = c ? `${c} destino${c > 1 ? 's' : ''}` : 'sem destino';
+    card.append(head, chips); list.append(card);
+  }
+  $('summary').textContent = `${ins.length} entrada${ins.length !== 1 ? 's' : ''} · ${outs.length} saída${outs.length !== 1 ? 's' : ''} · ${active} rota${active !== 1 ? 's' : ''}`;
+  document.title = active ? `MIDI Router · ${active} ativa${active > 1 ? 's' : ''}` : 'MIDI Router';
+}
+
+function toggle(k, out){
+  const r = route(k, true);
+  r.on = !r.on;
+  if (!r.on) releaseHeld(k, out);
+  if (isDefault(r)) delete S.routes[k];
+  save(); render();
+}
+
+/* ---------- popover ---------- */
+let popKey = null;
+const pop = $('pop');
+(() => {
+  const s = $('popCh');
+  s.add(new Option('Igual à entrada', 0));
+  for (let i = 1; i <= 16; i++) s.add(new Option('Canal ' + i, i));
+})();
+function fillPop(){
+  const r = route(popKey) || DEF();
+  const [a, b] = popKey.split(SEP);
+  $('popIn').textContent = a; $('popOut').textContent = b;
+  $('popCh').value = r.ch;
+  $('popTr').textContent = (r.tr > 0 ? '+' : '') + r.tr;
+  for (const btn of $('popBlk').children) {
+    btn.classList.toggle('on', !!r.blk[btn.dataset.b]);
+    if (btn.dataset.b === 'sx') { btn.disabled = !S.sysex; if (!S.sysex) btn.title = 'SysEx não foi permitido pelo navegador'; }
+  }
+  $('popOn').textContent = r.on ? 'Desligar rota' : 'Ligar rota';
+  $('popOn').classList.toggle('off', r.on);
+}
+function openPop(k, anchor){
+  popKey = k; fillPop(); pop.hidden = false;
+  const a = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  let x = Math.min(Math.max(8, a.right - w), innerWidth - w - 8);
+  let y = a.bottom + 6; if (y + h > innerHeight - 8) y = Math.max(8, a.top - h - 6);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+}
+function closePop(){ pop.hidden = true; popKey = null; }
+function editRoute(fn, releases){
+  const r = route(popKey, true);
+  if (releases) releaseHeld(popKey);
+  fn(r);
+  if (isDefault(r)) delete S.routes[popKey];
+  save();
+  const k = popKey; render();
+  // reabre no mesmo chip após redesenhar
+  const chip = chipLeds.get(k)?.parentElement; if (chip) openPop(k, chip);
+}
+$('popCh').onchange = e => editRoute(r => r.ch = +e.target.value, true);
+pop.querySelectorAll('.step button').forEach(b => b.onclick = () =>
+  editRoute(r => r.tr = Math.max(-48, Math.min(48, r.tr + +b.dataset.d)), true));
+$('popBlk').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+  editRoute(r => r.blk[b.dataset.b] = !r.blk[b.dataset.b], b.dataset.b === 'pb'); };
+$('popReset').onclick = () => editRoute(r => { const on = r.on; Object.assign(r, DEF(), { on }); }, true);
+$('popOn').onclick = () => editRoute(r => r.on = !r.on, true);
+document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.opt')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+
+/* ---------- monitor e clock ---------- */
+const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const note = n => NN[n % 12] + (Math.floor(n / 12) - 1);
+function describe(d){
+  const st = d[0];
+  if (st === 0xF0) return `SysEx · ${d.length} bytes`;
+  if (st >= 0xF0) return ({0xF2:'Song Position',0xF3:'Song Select',0xF6:'Tune Request',0xFA:'▶ Start',0xFB:'▶ Continue',0xFC:'■ Stop',0xFF:'Reset'})[st] || 'Sistema ' + st.toString(16).toUpperCase();
+  const t = st & 0xF0, ch = (st & 15) + 1;
+  const m = {
+    0x90: d[2] ? `Note On  ${note(d[1])}  vel ${d[2]}` : `Note Off ${note(d[1])}`,
+    0x80: `Note Off ${note(d[1])}`,
+    0xA0: `Poly AT  ${note(d[1])}  ${d[2]}`,
+    0xB0: `CC ${d[1]} = ${d[2]}`,
+    0xC0: `Program ${d[1] + 1}`,
+    0xD0: `Aftertouch ${d[1]}`,
+    0xE0: `Pitch Bend ${((d[2] << 7) | d[1]) - 8192}`,
+  }[t];
+  return `${m}  · ch ${ch}`;
+}
+let monPending = null;
+function monitor(L, d, n){
+  const first = !monPending;
+  monPending = { L, d, n };
+  flash($('monLed'));
+  if (first) requestAnimationFrame(() => {
+    const { L, d, n } = monPending; monPending = null;
+    const t = $('monTxt'); t.textContent = '';
+    const s = document.createElement('span'); s.className = 'src'; s.textContent = L + ' › ';
+    t.append(s, describe(d) + (n ? `  → ${n}` : '  → —'));
+  });
+}
+const clk = []; let lastClk = -1e9;
+function clockTick(ts){ clk.push(ts); if (clk.length > 49) clk.shift(); lastClk = ts; }
+setInterval(() => {
+  const el = $('bpm');
+  if (clk.length >= 13 && performance.now() - lastClk < 800) {
+    const per = (clk[clk.length - 1] - clk[0]) / (clk.length - 1);
+    el.textContent = '♩ ' + (60000 / (per * 24)).toFixed(1);
+  } else { el.textContent = ''; if (performance.now() - lastClk > 800) clk.length = 0; }
+}, 250);
+
+/* ---------- pânico, limpar ---------- */
+$('panic').onclick = () => {
+  for (const out of connected('outputs')) {
+    try { for (let ch = 0; ch < 16; ch++) { out.send([0xB0|ch, 64, 0]); out.send([0xB0|ch, 123, 0]); out.send([0xB0|ch, 120, 0]); } } catch {}
+  }
+  held.clear();
+  const b = $('panic'); b.classList.add('fired'); setTimeout(() => b.classList.remove('fired'), 220);
+};
+$('clear').onclick = () => {
+  if (!Object.keys(S.routes).length || !confirm('Desligar e apagar todas as rotas?')) return;
+  for (const k of Object.keys(S.routes)) releaseHeld(k);
+  S.routes = {}; save(); render();
+};
+
+/* ---------- uma janela ativa por vez ---------- */
+const ME = Math.random().toString(36).slice(2);
+let bc = null; try { bc = new BroadcastChannel('midi-router'); } catch {}
+function claim(){
+  S.active = true; $('idle').hidden = true;
+  if (S.access) attach();
+  bc && bc.postMessage({ t:'claim', id:ME });
+}
+function goIdle(){
+  S.active = false; $('idle').hidden = false;
+  if (S.access) { for (const k of Object.keys(S.routes)) releaseHeld(k); attach(); }
+}
+if (bc) bc.onmessage = e => { if (e.data?.t === 'claim' && e.data.id !== ME && S.active) goIdle(); };
+$('claim').onclick = claim;
+$('popout').onclick = () => window.open(location.href, 'midirouter', 'width=480,height=620');
+
+/* ---------- início ---------- */
+let sig = '', stT;
+function portSig(){ return [...connected('inputs'), ...connected('outputs')].map(p => p.id).join('|'); }
+function onState(){
+  clearTimeout(stT);
+  stT = setTimeout(() => {
+    const now = portSig(); if (now === sig) return; sig = now;
+    buildLabels();
+    for (const k of [...held.keys()]) if (!outByLabel(k.split(SEP)[1])) held.delete(k);
+    if (S.active) attach();
+    render();
+  }, 120);
+}
+function note_(html){ $('msg').innerHTML = `<div class="note">${html}</div>`; }
+async function init(){
+  if (!navigator.requestMIDIAccess) { note_('Este navegador não tem Web MIDI. Abra o arquivo no <b>Google Chrome</b> ou no Edge.'); $('summary').textContent = 'sem Web MIDI'; return; }
+  try { S.access = await navigator.requestMIDIAccess({ sysex:true }); S.sysex = true; }
+  catch {
+    try { S.access = await navigator.requestMIDIAccess(); }
+    catch { note_('Acesso MIDI negado. Clique no ícone à esquerda do endereço, permita <b>Dispositivos MIDI</b> e recarregue a página.'); $('summary').textContent = 'acesso negado'; return; }
+  }
+  $('sx').classList.toggle('ok', S.sysex);
+  $('sx').title = S.sysex ? 'SysEx liberado' : 'SysEx não permitido — o resto funciona normalmente';
+  S.access.onstatechange = onState;
+  sig = portSig(); buildLabels(); render(); claim();
+}
+init();
+</script>
+</body>
+</html>
