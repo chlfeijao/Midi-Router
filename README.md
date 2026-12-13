@@ -33,3 +33,9 @@ Limitation: Chrome does not accept a single SysEx message split in pieces, so pa
 | 1.0 | 2026-11-02 | First version, button routing |
 
 Previous revisions are kept in [`versions/`](versions/).
+
+## Project notes and tests
+- [`docs/NOTAS.md`](docs/NOTAS.md) — architecture, send-timing rules, profile sources, open items (Portuguese).
+- [`tests/`](tests/) — headless Chrome tests with simulated MIDI ports (Playwright for Python).
+
+This repository ends at Rev. 2.0. Rev. 3 (merged with an ASIO recorder) continues in a separate repository.
